@@ -74,7 +74,7 @@ export default function HomePage() {
               size="lg"
               className="bg-primary hover:bg-primary/90 text-primary-foreground text-sm uppercase tracking-widest px-10 py-6"
             >
-              <Link href="/reservations">Reserve a Table</Link>
+              <Link href="/reservations">Open Reservation Preview</Link>
             </Button>
             <Button
               asChild
@@ -186,17 +186,17 @@ export default function HomePage() {
       {/* Reservation CTA */}
       <section className="py-24 px-4">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="text-sm uppercase tracking-[0.3em] text-primary mb-4">Book Now</div>
+          <div className="text-sm uppercase tracking-[0.3em] text-primary mb-4">Reviewer Preview</div>
           <h2 className="text-4xl md:text-5xl lg:text-6xl font-serif mb-6 text-balance leading-tight">
             Reserve Your Experience
           </h2>
           <div className="w-24 h-px bg-primary/60 mx-auto mb-8" />
           <p className="text-lg text-muted-foreground mb-10 text-balance leading-relaxed max-w-2xl mx-auto">
-            Join us for an exceptional dining experience. Reservations are available 90 days in advance. Book early to
-            secure your preferred time.
+            Try the fictional reviewer schedule. Synthetic reservations are available within 90 days; nothing is booked.
+            
           </p>
           <Button asChild size="lg" className="text-sm uppercase tracking-widest px-10 py-6">
-            <Link href="/reservations">Make a Reservation</Link>
+            <Link href="/reservations">Open Reservation Preview</Link>
           </Button>
         </div>
       </section>
