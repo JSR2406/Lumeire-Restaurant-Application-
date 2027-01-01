@@ -373,7 +373,7 @@ export default function MenuPage() {
                             </button>
                             <span className="w-8 text-center text-sm font-medium">{item.quantity}</span>
                             <button
-                              onClick={() => addToCart(item.dish.id as any)}
+                              onClick={() => addToCart(item.dish)}
                               className="px-2 bg-muted/50 hover:bg-muted text-muted-foreground transition-colors"
                             >
                               <Plus className="w-3 h-3" />
@@ -431,7 +431,7 @@ export default function MenuPage() {
                     }}
                     className="py-3 bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm uppercase tracking-widest font-semibold shadow-lg"
                   >
-                    Place Order
+                    Finish Local Preview
                   </button>
                 </div>
               </div>
@@ -447,9 +447,9 @@ export default function MenuPage() {
             <div className="bg-primary/10 p-3 rounded-full mb-4">
               <CheckCircle2 className="w-12 h-12 text-primary" />
             </div>
-            <h3 className="text-2xl font-serif mb-2">Order Confirmed!</h3>
+            <h3 className="text-2xl font-serif mb-2">Local Preview Complete</h3>
             <p className="text-muted-foreground text-center">
-              Your gourmet selection has been sent to our kitchen.
+              Nothing was sent to a kitchen or paid for.
             </p>
           </div>
         </div>

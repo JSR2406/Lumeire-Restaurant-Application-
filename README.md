@@ -1,30 +1,11 @@
-# Lumeire · Restaurant Web Application
+# Lumière restaurant reviewer preview
 
-A Next.js restaurant experience with menu, event and reservation routes. The implementation includes API routes and a documented Teable reservation configuration.
+This draft is a synthetic prototype, not a restaurant booking or ordering system. All active Teable, external writes, email, analytics/error reporting and private-record retrieval paths are disabled. The previously committed credential bootstrap was removed from current source; because historical Git exposure remains, revoke/rotate that credential and review provider logs before any future integration. Do not reuse it.
 
-`Next.js` · `React` · `TypeScript` · `Tailwind CSS` · `Teable integration`
+## Preview
+- Date/time: UTC, Tue–Thu 10–22, Fri–Sun 10–23, closed Monday; starts hourly, one-hour windows, future slots within 90 days.
+- 20 synthetic seats per slot, independent temporary browser capability workspace; no name, phone, email, payment, provider IDs or real availability. HttpOnly Strict cookie (Secure in production), 1h non-renewing expiry.
+- Replay key bound to the selection; exact repeat does not create a second hold; changed selection with same key conflicts. Removal releases capacity and keeps a tombstone so an old replay cannot recreate a hold. 50 records/workspace, 256 workspaces/process, 2 KiB JSON and 5s read deadline.
+- No real confirmation, order or payment. Process-local ephemeral state only: does not guarantee cross-process persistence or capacity, authentication, durable idempotency, actual table inventory, availability, abuse controls, proxy-origin handling, provider security or regulatory compliance. Do not deploy as production. Require durable transactional storage, real auth, restaurant-local hours/timezone and operator confirmation before implementing real bookings.
 
-[Hosted preview](https://lumeire-restaurant-application.vercel.app)
-
-## Engineering map
-
-| Path | Role |
-| --- | --- |
-| [`app/menu/`](app/menu) and [`app/events/`](app/events) | Menu and event views |
-| [`app/reservations/`](app/reservations) and [`app/confirm-reservation/`](app/confirm-reservation) | Reservation journeys |
-| [`app/api/`](app/api) | Server-side route handlers |
-| [`components/`](components) and [`lib/`](lib) | Shared UI and utility modules |
-| [`docs/teable-setup-guide.md`](docs/teable-setup-guide.md) | Reservation-table and email automation setup |
-
-## Local development
-
-```bash
-npm ci
-npm run dev
-```
-
-Open `http://localhost:3000`. Use `npm run lint` and `npm run build` to inspect the current lint/build status. Configure Teable with a separate test account and test recipients; this guide does not verify any live booking or email delivery.
-
-## Contributing
-
-Review the implementation before proposing changes. Keep changes scoped to reservation routes, validation, UI, or documented integration setup, include a reproducible example or validation step, and submit a pull request against the default branch. Never commit credentials or real user data.
+Run `npm ci --ignore-scripts`, `npm test`, `npm run build`. Tests use fixed time and synthetic request fixtures only. Existing schema/docs/email templates are historical references, not connected.

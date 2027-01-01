@@ -1,395 +1,69 @@
 "use client"
-
-import type React from "react"
-import { useState, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { CheckCircle, Loader2 } from "lucide-react"
-
-interface AvailableDate {
-  date: string
-  recordId: string
-  formattedDate: string
+import { useEffect, useState } from "react"
+type Hold = { id: string; date: string; timeSlot: string; numberOfGuests: number; status: "held" | "removed" }
+type Slot = { time: string; remaining: number }
+type DateOption = { date: string; formattedDate: string }
+async function request(path: string, init?: RequestInit) {
+  const response = await fetch(path, { ...init, cache: "no-store", signal: AbortSignal.timeout(8000) })
+  const data = await response.json()
+  if (!response.ok || data.mode !== "synthetic-preview") throw new Error(data.error || "Preview unavailable.")
+  return data
 }
-
-interface TimeSlot {
-  id: string
-  time: string
-}
-
 export default function ReservationForm() {
-  const [formData, setFormData] = useState({
-    customerName: "",
-    email: "",
-    phone: "",
-    date: "",
-    timeSlot: "",
-    numberOfGuests: "",
-    specialRequests: "",
-  })
-
-  const [availableDates, setAvailableDates] = useState<AvailableDate[]>([])
-  const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([])
-  const [selectedSlotRecordId, setSelectedSlotRecordId] = useState<string | null>(null)
-  const [loadingDates, setLoadingDates] = useState(true)
-  const [loadingSlots, setLoadingSlots] = useState(false)
-  const [datesError, setDatesError] = useState("")
-  const [slotsError, setSlotsError] = useState("")
-
-  const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState(false)
-  const [reservationId, setReservationId] = useState("")
-  const [error, setError] = useState("")
-  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
-
-  useEffect(() => {
-    async function fetchDates() {
-      setLoadingDates(true)
-      setDatesError("")
-      try {
-        const response = await fetch("/api/available-dates", {
-          signal: AbortSignal.timeout(12000),
-        })
-        const data = await response.json()
-
-        if (data.error) {
-          setDatesError(data.error)
-        }
-
-        setAvailableDates(data.dates || [])
-      } catch (err: any) {
-        setDatesError("Failed to load available dates")
-      } finally {
-        setLoadingDates(false)
-      }
-    }
-
-    fetchDates()
-  }, [])
-
-  useEffect(() => {
-    async function fetchTimeSlots() {
-      if (!formData.date) {
-        setTimeSlots([])
-        setSelectedSlotRecordId(null)
-        return
-      }
-
-      setLoadingSlots(true)
-      setSlotsError("")
-      setTimeSlots([])
-      setFormData((prev) => ({ ...prev, timeSlot: "" }))
-
-      try {
-        const response = await fetch(`/api/reservation-slots?date=${formData.date}`, {
-          signal: AbortSignal.timeout(15000),
-        })
-        const data = await response.json()
-
-        if (data.error) {
-          setSlotsError(data.error)
-        }
-
-        setTimeSlots(data.slots || [])
-        setSelectedSlotRecordId(data.recordId || null)
-      } catch (err: any) {
-        setSlotsError("Failed to load time slots")
-      } finally {
-        setLoadingSlots(false)
-      }
-    }
-
-    fetchTimeSlots()
-  }, [formData.date])
-
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    return emailRegex.test(email)
-  }
-
-  const validatePhone = (phone: string): boolean => {
-    const phoneRegex = /^(\+?86)?1[3-9]\d{9}$|^(\+?1)?[\d\s\-()]{10,}$/
-    return phoneRegex.test(phone.replace(/[\s\-()]/g, ""))
-  }
-
-  const validateForm = (): boolean => {
-    const errors: Record<string, string> = {}
-
-    if (!formData.customerName.trim()) {
-      errors.customerName = "Name is required"
-    }
-
-    if (!formData.email.trim()) {
-      errors.email = "Email is required"
-    } else if (!validateEmail(formData.email)) {
-      errors.email = "Invalid email format"
-    }
-
-    if (!formData.phone.trim()) {
-      errors.phone = "Phone is required"
-    } else if (!validatePhone(formData.phone)) {
-      errors.phone = "Invalid phone format"
-    }
-
-    if (!formData.numberOfGuests) {
-      errors.numberOfGuests = "Number of guests is required"
-    }
-
-    if (!formData.date) {
-      errors.date = "Date is required"
-    }
-
-    if (!formData.timeSlot) {
-      errors.timeSlot = "Time slot is required"
-    }
-
-    setValidationErrors(errors)
-    return Object.keys(errors).length === 0
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    setSuccess(false)
-
-    if (!validateForm()) {
-      return
-    }
-
-    setLoading(true)
-
+  const [dates, setDates] = useState<DateOption[]>([])
+  const [slots, setSlots] = useState<Slot[]>([])
+  const [holds, setHolds] = useState<Hold[]>([])
+  const [date, setDate] = useState("")
+  const [time, setTime] = useState("")
+  const [guests, setGuests] = useState(1)
+  const [requestId, setRequestId] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  const [ready, setReady] = useState(false)
+  async function refresh() { setHolds((await request("/api/reservations")).reservations) }
+  useEffect(() => { let active = true; (async () => {
+    try { const data = await request("/api/available-dates"); if (!active) return; setDates(data.dates); await refresh(); if (active) setReady(true) }
+    catch { if (active) setMessage("Unable to start preview. Reload to retry.") }
+  })(); return () => { active = false } }, [])
+  useEffect(() => { let active = true; setSlots([]); setTime(""); setRequestId(""); if (date) {
+    request("/api/reservation-slots?date=" + encodeURIComponent(date)).then(data => { if (active) setSlots(data.slots) }).catch(() => { if (active) setMessage("Unable to load slots.") })
+  } return () => { active = false } }, [date])
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); if (busy) return; setBusy(true); setMessage("")
+    const id = requestId || crypto.randomUUID(); setRequestId(id)
     try {
-      const response = await fetch("/api/reservations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerName: formData.customerName,
-          email: formData.email,
-          phone: formData.phone,
-          numberOfGuests: Number.parseInt(formData.numberOfGuests),
-          specialRequests: formData.specialRequests,
-          date: formData.date,
-          timeSlot: formData.timeSlot,
-          slotRecordId: selectedSlotRecordId,
-        }),
-      })
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to create reservation")
-      }
-
-      setReservationId(result.reservationId || result.reservation?.reservationId || "")
-      setSuccess(true)
-
-      // Clear form
-      setFormData({
-        customerName: "",
-        email: "",
-        phone: "",
-        date: "",
-        timeSlot: "",
-        numberOfGuests: "",
-        specialRequests: "",
-      })
-      setTimeSlots([])
-      setSelectedSlotRecordId(null)
-      setValidationErrors({})
-    } catch (err: any) {
-      setError(err.message || "Something went wrong. Please try again.")
-    } finally {
-      setLoading(false)
-    }
+      const data = await request("/api/reservations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, timeSlot: time, numberOfGuests: guests, requestId: id }) })
+      setMessage(data.reservation.status === "removed" ? "This earlier preview hold was removed." : "Synthetic hold recorded. No real reservation or email was created.")
+      await refresh(); setSlots((await request("/api/reservation-slots?date=" + encodeURIComponent(date))).slots)
+      setRequestId(""); setTime("")
+    } catch (err) { setMessage(err instanceof Error ? err.message : "Preview unavailable.") } finally { setBusy(false) }
   }
-
-  const handleFieldChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
-    if (validationErrors[field]) {
-      setValidationErrors((prev) => {
-        const newErrors = { ...prev }
-        delete newErrors[field]
-        return newErrors
-      })
-    }
+  async function remove(id: string) {
+    if (busy) return; setBusy(true)
+    try { await request("/api/reservations", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); await refresh()
+      if (date) setSlots((await request("/api/reservation-slots?date=" + encodeURIComponent(date))).slots)
+      setMessage("Synthetic hold removed.")
+    } catch (err) { setMessage(err instanceof Error ? err.message : "Preview unavailable.") } finally { setBusy(false) }
   }
-
-  return (
-    <div>
-      {success && (
-        <Alert className="mb-6 bg-green-100 border-2 border-green-500 shadow-lg">
-          <CheckCircle className="h-5 w-5 text-green-600" />
-          <AlertTitle className="text-green-700 font-bold text-xl">Reservation Submitted!</AlertTitle>
-          <AlertDescription className="text-green-700 font-semibold text-base mt-2">
-            {reservationId && (
-              <p className="mb-2 text-lg">
-                Reservation ID: <span className="font-mono bg-green-200 px-2 py-1 rounded">{reservationId}</span>
-              </p>
-            )}
-            <p>
-              Thank you for your reservation. We will send you a confirmation email once your request has been verified.
-            </p>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {error && (
-        <Alert className="mb-6 bg-destructive/10 border-destructive">
-          <AlertTitle className="text-destructive">Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <Label htmlFor="customerName">Full Name *</Label>
-            <Input
-              id="customerName"
-              value={formData.customerName}
-              onChange={(e) => handleFieldChange("customerName", e.target.value)}
-              placeholder="John Doe"
-              className={validationErrors.customerName ? "border-red-500" : ""}
-            />
-            {validationErrors.customerName && <p className="text-red-500 text-sm">{validationErrors.customerName}</p>}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="email">Email *</Label>
-            <Input
-              id="email"
-              type="email"
-              value={formData.email}
-              onChange={(e) => handleFieldChange("email", e.target.value)}
-              placeholder="john@example.com"
-              className={validationErrors.email ? "border-red-500" : ""}
-            />
-            {validationErrors.email && <p className="text-red-500 text-sm">{validationErrors.email}</p>}
-          </div>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <Label htmlFor="phone">Phone Number *</Label>
-            <Input
-              id="phone"
-              type="tel"
-              value={formData.phone}
-              onChange={(e) => handleFieldChange("phone", e.target.value)}
-              placeholder="(555) 123-4567"
-              className={validationErrors.phone ? "border-red-500" : ""}
-            />
-            {validationErrors.phone && <p className="text-red-500 text-sm">{validationErrors.phone}</p>}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="numberOfGuests">Number of Guests *</Label>
-            <Input
-              id="numberOfGuests"
-              type="number"
-              min="1"
-              max="20"
-              value={formData.numberOfGuests}
-              onChange={(e) => handleFieldChange("numberOfGuests", e.target.value)}
-              placeholder="2"
-              className={validationErrors.numberOfGuests ? "border-red-500" : ""}
-            />
-            {validationErrors.numberOfGuests && (
-              <p className="text-red-500 text-sm">{validationErrors.numberOfGuests}</p>
-            )}
-          </div>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <Label htmlFor="date">Reservation Date *</Label>
-            {loadingDates ? (
-              <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm text-muted-foreground">Loading available dates...</span>
-              </div>
-            ) : datesError ? (
-              <div className="text-red-500 text-sm p-2 border border-red-300 rounded bg-red-50">{datesError}</div>
-            ) : availableDates.length === 0 ? (
-              <div className="text-amber-600 text-sm p-2 border border-amber-300 rounded bg-amber-50">
-                No available dates. Please check back later.
-              </div>
-            ) : (
-              <Select value={formData.date} onValueChange={(value) => handleFieldChange("date", value)}>
-                <SelectTrigger className={validationErrors.date ? "border-red-500" : ""}>
-                  <SelectValue placeholder="Select a date" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableDates.map((dateInfo) => (
-                    <SelectItem key={dateInfo.date} value={dateInfo.date}>
-                      {dateInfo.formattedDate}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {validationErrors.date && <p className="text-red-500 text-sm">{validationErrors.date}</p>}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="timeSlot">Time Slot *</Label>
-            {!formData.date ? (
-              <div className="text-muted-foreground text-sm p-2 border rounded bg-muted">
-                Please select a date first
-              </div>
-            ) : loadingSlots ? (
-              <div className="flex items-center gap-2 h-10 px-3 border rounded-md bg-muted">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm text-muted-foreground">Loading time slots...</span>
-              </div>
-            ) : slotsError ? (
-              <div className="text-red-500 text-sm p-2 border border-red-300 rounded bg-red-50">{slotsError}</div>
-            ) : timeSlots.length === 0 ? (
-              <div className="text-amber-600 text-sm p-2 border border-amber-300 rounded bg-amber-50">
-                No available time slots for this date
-              </div>
-            ) : (
-              <Select value={formData.timeSlot} onValueChange={(value) => handleFieldChange("timeSlot", value)}>
-                <SelectTrigger className={validationErrors.timeSlot ? "border-red-500" : ""}>
-                  <SelectValue placeholder="Select time slot" />
-                </SelectTrigger>
-                <SelectContent>
-                  {timeSlots.map((slot) => (
-                    <SelectItem key={slot.id} value={slot.time}>
-                      {slot.time}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {validationErrors.timeSlot && <p className="text-red-500 text-sm">{validationErrors.timeSlot}</p>}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="specialRequests">Special Requests</Label>
-          <Textarea
-            id="specialRequests"
-            value={formData.specialRequests}
-            onChange={(e) => handleFieldChange("specialRequests", e.target.value)}
-            placeholder="Dietary restrictions, allergies, special occasions, etc."
-            rows={4}
-          />
-        </div>
-
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={loading || loadingDates || availableDates.length === 0}
-        >
-          {loading ? "Processing..." : "Confirm Reservation"}
-        </Button>
-      </form>
-    </div>
-  )
+  return <section className="border rounded p-5 space-y-5">
+    <p role="status" className="font-semibold">Demo only. No real booking, payment, customer information or email. Holds are isolated to this temporary browser workspace and expire after one hour or restart.</p>
+    <form onSubmit={submit} className="space-y-4">
+      <fieldset disabled={!ready || busy} className="space-y-4">
+        <label htmlFor="preview-date" className="block">Preview date</label>
+        <select id="preview-date" required value={date} onChange={e => setDate(e.target.value)} className="block border p-2 w-full bg-background"><option value="">Choose date</option>{dates.map(d => <option key={d.date} value={d.date}>{d.formattedDate}</option>)}</select>
+        <label htmlFor="preview-time" className="block">Seating time (UTC)</label>
+        <select id="preview-time" required value={time} onChange={e => { setTime(e.target.value); setRequestId("") }} className="block border p-2 w-full bg-background"><option value="">Choose time</option>{slots.map(s => <option key={s.time} value={s.time} disabled={s.remaining < guests}>{s.time} · {s.remaining} synthetic seats left</option>)}</select>
+        <label htmlFor="preview-guests" className="block">Number of synthetic guests</label>
+        <input id="preview-guests" required type="number" min="1" max="20" value={guests} onChange={e => { setGuests(Number(e.target.value)); setRequestId("") }} className="block border p-2 w-full" />
+        <button className="bg-primary text-primary-foreground px-5 py-3" disabled={!date || !time || !Number.isInteger(guests) || guests < 1 || guests > 20}>Create synthetic hold</button>
+      </fieldset>
+    </form>
+    <p role="status">{message}</p>
+    <h2 className="text-xl font-serif">This workspace's preview holds</h2>
+    {holds.length === 0 && <p>No synthetic holds yet.</p>}
+    <ul className="space-y-3">{holds.map(hold => <li key={hold.id} className="border p-3">
+      {hold.date} · {hold.timeSlot} UTC · {hold.numberOfGuests} guests · {hold.status === "held" ? "Synthetic hold" : "Removed"}
+      {hold.status === "held" && <button type="button" disabled={busy} className="block underline mt-2" onClick={() => remove(hold.id)}>Remove preview hold</button>}
+    </li>)}</ul>
+  </section>
 }
