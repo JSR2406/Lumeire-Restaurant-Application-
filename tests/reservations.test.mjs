@@ -86,3 +86,20 @@ test("bounded record count includes cancelled tombstones", async () => {
   }
   assert.equal((await f.req("reserve",c,selection())).status,409)
 })
+
+test("duplicate capability cookies and exact expiry fail closed without mutating other workspaces", async () => {
+  const f = fixture(), a = await f.open(), b = await f.open()
+  const payload = selection({date:"2027-01-02"})
+  assert.equal((await f.req("reserve", a + "; " + b, payload)).status, 401)
+  assert.deepEqual((await (await f.req("list", a)).json()).reservations, [])
+  assert.deepEqual((await (await f.req("list", b)).json()).reservations, [])
+  f.advance(3599_999)
+  const beforeExpiry = await f.req("reserve", a, payload)
+  assert.equal(beforeExpiry.status, 201)
+  f.advance(1)
+  assert.equal((await f.req("reserve", a, payload)).status, 401)
+  assert.equal((await f.req("list", a)).status, 401)
+  const fresh = await f.open()
+  assert.notEqual(fresh, a)
+  assert.deepEqual((await (await f.req("list", fresh)).json()).reservations, [])
+})
